@@ -4,6 +4,10 @@ include "../../../helpers/functions.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 
+if (!is_array($data) || empty($data['email']) || empty($data['verification_code'])) {
+    sendResponse(400, t('all_fields_required'));
+}
+
 $stmt = $conn->prepare(
     "SELECT * FROM users
     WHERE email=?

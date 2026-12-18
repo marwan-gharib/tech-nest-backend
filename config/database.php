@@ -14,10 +14,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // Load language helper first (must be before functions.php)
 require_once __DIR__ . "/../helpers/lang.php";
 
-$db_host = 'localhost';
-$db_name = 'ecommerce_db';
-$db_user = 'root';
-$db_pass = '';
+require_once __DIR__ . "/../helpers/env.php";
+
+$db_host = appConfig('DB_HOST', 'localhost');
+$db_name = appConfig('DB_NAME', 'ecommerce_db');
+$db_user = appConfig('DB_USER', 'root');
+$db_pass = appConfig('DB_PASS', '');
 
 try {
     $conn = new PDO(

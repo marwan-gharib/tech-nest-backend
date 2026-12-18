@@ -14,6 +14,7 @@ function saveImageAsWebp($tmpFile, $upload_dir, $hash, $quality = 90)
             break;
         case 'image/png':
             $img = imagecreatefrompng($tmpFile);
+            if (!$img) return false;
             imagepalettetotruecolor($img);
             imagealphablending($img, true);
             imagesavealpha($img, true);
@@ -25,6 +26,8 @@ function saveImageAsWebp($tmpFile, $upload_dir, $hash, $quality = 90)
             return false;
     }
 
+    if (!$img) return false;
+
     // Resize if dimensions exceed 1200px
     $max_dim = 1200;
     if ($width > $max_dim || $height > $max_dim) {
@@ -35,7 +38,10 @@ function saveImageAsWebp($tmpFile, $upload_dir, $hash, $quality = 90)
             $new_height = $max_dim;
             $new_width = floor($width * ($max_dim / $height));
         }
-        $img = imagescale($img, $new_width, $new_height, IMG_BICUBIC);
+        $scaled = imagescale($img, $new_width, $new_height, IMG_BICUBIC);
+        imagedestroy($img);
+        if ($scaled === false) return false;
+        $img = $scaled;
     }
 
     $image_name = $hash . ".webp";
@@ -49,6 +55,7 @@ function saveImageAsWebp($tmpFile, $upload_dir, $hash, $quality = 90)
     return false;
 }
 
+require_once __DIR__ . "/env.php";
 require_once __DIR__ . "/../PHPMailer/Exception.php";
 require_once __DIR__ . "/../PHPMailer/PHPMailer.php";
 require_once __DIR__ . "/../PHPMailer/SMTP.php";
@@ -86,11 +93,27 @@ function sendResponse($status, $message, $data = null)
     exit;
 }
 
+/* Case-insensitive request header lookup */
+function getRequestHeader(string $name): ?string
+{
+    $wanted = strtolower($name);
+
+    if (function_exists('getallheaders')) {
+        foreach (getallheaders() as $key => $value) {
+            if (strtolower((string)$key) === $wanted) {
+                return trim((string)$value);
+            }
+        }
+    }
+
+    $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+    return isset($_SERVER[$serverKey]) ? trim((string)$_SERVER[$serverKey]) : null;
+}
+
 /* Validate User Token */
 function validateToken($conn)
 {
-    $headers = getallheaders();
-    $token = $headers['token'] ?? $headers['Token'] ?? null;
+    $token = getRequestHeader('token');
 
     if (!$token) {
         sendResponse(401, t('token_required'));
@@ -110,14 +133,13 @@ function validateToken($conn)
 /* Validate Admin Token */
 function validateAdminToken($conn)
 {
-    $headers = getallheaders();
-    $authHeader = $headers['Token'] ?? null;
+    $authHeader = getRequestHeader('token');
 
     if (!$authHeader) {
         sendResponse(401, t('admin_token_required'));
     }
 
-    $token = str_replace('Bearer ', '', $authHeader);
+    $token = preg_replace('/^Bearer\s+/i', '', $authHeader);
 
     $stmt = $conn->prepare("SELECT * FROM admins WHERE token = ? AND token_expiry > NOW()");
     $stmt->execute([$token]);
@@ -130,20 +152,38 @@ function validateAdminToken($conn)
     return $admin;
 }
 
+function createMailer(): PHPMailer
+{
+    $username = appConfig('SMTP_USERNAME');
+    $password = appConfig('SMTP_PASSWORD');
+
+    if (!$username || !$password) {
+        throw new Exception('SMTP credentials are not configured (SMTP_USERNAME / SMTP_PASSWORD)');
+    }
+
+    $mail = new PHPMailer(true);
+
+    $mail->isSMTP();
+    $mail->Host       = appConfig('SMTP_HOST', 'smtp.gmail.com');
+    $mail->SMTPAuth   = true;
+    $mail->Username   = $username;
+    $mail->Password   = $password;
+    $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->Port       = (int)appConfig('SMTP_PORT', 587);
+    $mail->CharSet    = 'UTF-8';
+
+    $mail->setFrom(
+        appConfig('SMTP_FROM_EMAIL', $username),
+        appConfig('SMTP_FROM_NAME', 'Tech Nest')
+    );
+
+    return $mail;
+}
+
 function sendVerificationEmail($email, $code)
 {
     try {
-        $mail = new PHPMailer(true);
-
-        $mail->isSMTP();
-        $mail->Host       = 'smtp.gmail.com';
-        $mail->SMTPAuth   = true;
-        $mail->Username   = 'technest1485@gmail.com';
-        $mail->Password   = 'ectxrpmxtvskmlmg';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = 587;
-
-        $mail->setFrom('technest1485@gmail.com', 'Tech Nest');
+        $mail = createMailer();
         $mail->addAddress($email);
 
         $mail->isHTML(true);
@@ -188,6 +228,7 @@ function sendVerificationEmail($email, $code)
 
         $mail->send();
     } catch (Exception $e) {
+        error_log('[Mailer] ' . $e->getMessage());
         sendResponse(500, t('verification_email_failed'));
     }
 }
@@ -195,17 +236,7 @@ function sendVerificationEmail($email, $code)
 function sendForgotPasswordEmail($email, $code)
 {
     try {
-        $mail = new PHPMailer(true);
-
-        $mail->isSMTP();
-        $mail->Host       = 'smtp.gmail.com';
-        $mail->SMTPAuth   = true;
-        $mail->Username   = 'technest1485@gmail.com';
-        $mail->Password   = 'ectxrpmxtvskmlmg';
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = 587;
-
-        $mail->setFrom('technest1485@gmail.com', 'Tech Nest');
+        $mail = createMailer();
         $mail->addAddress($email);
 
         $mail->isHTML(true);
@@ -250,12 +281,17 @@ function sendForgotPasswordEmail($email, $code)
 
         $mail->send();
     } catch (Exception $e) {
+        error_log('[Mailer] ' . $e->getMessage());
         sendResponse(500, t('reset_email_failed'));
     }
 }
 
 function generateTokenWithExpiry($id, $expiryDays, $conn, $table = 'users')
 {
+    if (!in_array($table, ['users', 'admins'], true)) {
+        throw new InvalidArgumentException('Invalid table for token generation');
+    }
+
     $token = bin2hex(random_bytes(25));
     $expiryTime = date('Y-m-d H:i:s', strtotime("+$expiryDays days"));
 

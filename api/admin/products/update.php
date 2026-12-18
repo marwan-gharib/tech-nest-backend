@@ -14,6 +14,13 @@ if (
     sendResponse(400, t('all_fields_required'));
 }
 
+if (
+    !is_numeric($_POST['price']) || (float)$_POST['price'] < 0 ||
+    filter_var($_POST['stock'], FILTER_VALIDATE_INT) === false || (int)$_POST['stock'] < 0
+) {
+    sendResponse(400, t('invalid_input'));
+}
+
 $stmt = $conn->prepare("SELECT image_url FROM products WHERE id=?");
 $stmt->execute([$_POST['id']]);
 $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -58,8 +65,8 @@ try {
     $stmt->execute([
         $name,
         $description,
-        $_POST['price'],
-        $_POST['stock'],
+        (float)$_POST['price'],
+        (int)$_POST['stock'],
         $image_path,
         $product_id
     ]);

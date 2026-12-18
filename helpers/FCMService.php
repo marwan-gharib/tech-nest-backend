@@ -12,6 +12,7 @@ class FCMService
     private string $credentialsFilePath;
     private ?PDO $pdo;
     private string $androidChannelId = 'high_importance_channel'; // ← channel_id بتاعك في Flutter
+    private ?\Kreait\Firebase\Contract\Messaging $messaging = null;
 
     public function __construct($pdo = null)
     {
@@ -20,6 +21,18 @@ class FCMService
         if (!function_exists('t')) {
             require_once __DIR__ . '/lang.php';
         }
+    }
+
+    /** Build the Firebase client once; broadcasts used to rebuild it for every recipient. */
+    private function getMessaging(): \Kreait\Firebase\Contract\Messaging
+    {
+        if ($this->messaging === null) {
+            $this->messaging = (new Factory)
+                ->withServiceAccount($this->credentialsFilePath)
+                ->createMessaging();
+        }
+
+        return $this->messaging;
     }
 
     private function sanitizeTextForMysql(string $text): string
@@ -112,8 +125,7 @@ class FCMService
     private function send(string $fcmToken, array $payload): array
     {
         try {
-            $factory   = (new Factory)->withServiceAccount($this->credentialsFilePath);
-            $messaging = $factory->createMessaging();
+            $messaging = $this->getMessaging();
 
             $title = $payload['notification']['title'] ?? '';
             $body  = $payload['notification']['body']  ?? '';

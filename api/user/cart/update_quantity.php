@@ -7,15 +7,13 @@ $user = validateToken($conn);
 $data = json_decode(file_get_contents("php://input"), true);
 
 // Validate input
-if (
-    !isset($data['id']) || !is_numeric($data['id']) ||
-    !isset($data['quantity']) || !is_numeric($data['quantity']) || $data['quantity'] <= 0
-) {
+$cartId       = filter_var($data['id'] ?? null, FILTER_VALIDATE_INT);
+$requestedQty = filter_var($data['quantity'] ?? null, FILTER_VALIDATE_INT);
+
+// Whole numbers only: 0.5 used to pass the numeric check and then be cast to 0
+if ($cartId === false || $cartId < 1 || $requestedQty === false || $requestedQty < 1) {
     sendResponse(400, t('quantity_invalid'));
 }
-
-$cartId       = (int)$data['id'];
-$requestedQty = (int)$data['quantity'];
 
 try {
     $cartStmt = $conn->prepare(

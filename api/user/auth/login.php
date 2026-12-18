@@ -4,6 +4,14 @@ include "../../../helpers/functions.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 
+if (
+    !is_array($data) ||
+    empty($data['email']) || !is_string($data['email']) ||
+    empty($data['password']) || !is_string($data['password'])
+) {
+    sendResponse(400, t('email_password_required'));
+}
+
 if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
     sendResponse(400, t('invalid_email'));
 }

@@ -6,6 +6,7 @@ include "../../../helpers/functions.php";
 // Pagination
 $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) && $_GET['limit'] > 0 ? (int)$_GET['limit'] : 10;
 $page  = isset($_GET['page'])  && is_numeric($_GET['page'])  && $_GET['page']  > 0 ? (int)$_GET['page']  : 1;
+$limit  = min($limit, 100);
 $offset = ($page - 1) * $limit;
 
 // Filters

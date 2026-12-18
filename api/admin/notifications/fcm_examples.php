@@ -29,7 +29,7 @@ switch ($action) {
                 'args'      => ['order_id' => (int)$orderId, 'status_key' => $statusKey],
             ],
             "data" => [
-                "type" => "ORDER_UPDATE",
+                "type" => "ORDER",
                 "route" => "/order/" . $orderId,
                 "entity" => [
                     "type" => "order",
@@ -61,7 +61,7 @@ switch ($action) {
                 'args'      => [],
             ],
             "data" => [
-                "type" => "NEW_PRODUCT",
+                "type" => "PRODUCT",
                 "route" => "/product/" . $productId,
                 "entity" => [
                     "type" => "product",

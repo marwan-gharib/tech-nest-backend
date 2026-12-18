@@ -44,7 +44,7 @@ function getRequestedLang(): string
  * @param string      $key  Message key
  * @param string|null $lang Override language (uses header detection if null)
  */
-function t(string $key, string $lang = null): string
+function t(string $key, ?string $lang = null, array $replacements = []): string
 {
     if ($lang === null) {
         $lang = getRequestedLang();
@@ -344,9 +344,7 @@ function t(string $key, string $lang = null): string
 
     $message = $messages[$lang][$key] ?? $messages['en'][$key] ?? $key;
 
-    $args = func_get_args();
-    $replacements = $args[2] ?? [];
-    if (is_array($replacements) && $replacements) {
+    if ($replacements) {
         foreach ($replacements as $placeholder => $value) {
             $message = str_replace('{' . $placeholder . '}', (string)$value, $message);
         }

@@ -325,22 +325,21 @@ The payload is deep-link friendly — the Flutter app can navigate directly to t
 
 ## ⚙️ Configuration
 
-This project does **not** use a `.env` file. All config is hardcoded and must be edited directly.
+Secrets are **not** stored in the source code. Every setting is read from an environment
+variable first, then from the git-ignored file `config/local.php`.
 
-### Database — `config/database.php`
-
-```php
-$db_host = 'localhost';
-$db_name = 'ecommerce_db';
-$db_user = 'root';
-$db_pass = '';
+```bash
+cp config/local.example.php config/local.php   # then edit the values
 ```
 
-### SMTP Email — `helpers/functions.php`
+| Key | Purpose | Default |
+|---|---|---|
+| `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASS` | MySQL connection | `localhost` / `ecommerce_db` / `root` / empty |
+| `SMTP_HOST` / `SMTP_PORT` | Mail server | `smtp.gmail.com` / `587` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | SMTP login (use a Gmail **App Password**) | required |
+| `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | Sender shown in emails | username / `Tech Nest` |
 
-Edit the SMTP host, username, password, port, and from address inside both:
-- `sendVerificationEmail()`
-- `sendForgotPasswordEmail()`
+Emails cannot be sent until `SMTP_USERNAME` and `SMTP_PASSWORD` are set.
 
 ### Firebase Cloud Messaging
 
@@ -366,11 +365,11 @@ Required fields: `project_id`, `client_email`, `private_key`.
 
 ### Known risks to address before production
 
-- Database and SMTP credentials are hardcoded — move to environment variables
-- Firebase credentials are stored in the repository — exclude from version control
 - CORS is fully open (`Access-Control-Allow-Origin: *`) — restrict to known origins
-- No rate limiting on auth endpoints (login, verify, reset)
-- No refresh token strategy or token revocation list
+- No rate limiting on auth endpoints (login, verify, reset); the 6-digit email codes can be brute-forced within their 5-minute window
+- No refresh token strategy or token revocation list; session tokens are stored unhashed
+- `uploads/` is committed to the repository, including user profile images
+- Credentials that were committed in the past stay in the git history — rotate them (SMTP App Password, Firebase key) rather than relying on removal alone
 
 ---
 
