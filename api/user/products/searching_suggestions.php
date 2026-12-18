@@ -11,11 +11,12 @@ if ($q === null || $q === '') {
     sendResponse(400, t('search_required'));
 }
 
-if (strlen($q) < 2) {
+if (mb_strlen($q, 'UTF-8') < 2) {
     sendResponse(400, t('search_min_length'));
 }
 
-$q = htmlspecialchars($q, ENT_QUOTES, 'UTF-8');
+// Escape LIKE wildcards only; the value is bound as a parameter, so HTML-escaping would just break searches like "AT&T"
+$q = addcslashes($q, '%_\\');
 
 try {
     $name_col = ($lang === 'ar') ? "COALESCE(pt.name, p.name)" : "p.name";

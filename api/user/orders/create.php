@@ -11,6 +11,10 @@ if (empty($data['shipping_address']) || empty($data['billing_address'])) {
     sendResponse(400, t('addresses_required'));
 }
 
+if (!is_string($data['shipping_address']) || !is_string($data['billing_address'])) {
+    sendResponse(400, t('addresses_required'));
+}
+
 $shipping_address = trim($data['shipping_address']);
 $billing_address = trim($data['billing_address']);
 
@@ -23,9 +27,13 @@ try {
         FROM cart c
         JOIN products p ON c.product_id = p.id
         WHERE c.user_id = ?
+        FOR UPDATE
     ");
     $stmt->execute([$user['id']]);
     $cartItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Ignore leftover zero-quantity rows created by an old validation bug
+    $cartItems = array_values(array_filter($cartItems, fn($i) => (int)$i['quantity'] >= 1));
 
     if (empty($cartItems)) {
         $conn->rollBack();
@@ -59,7 +67,7 @@ try {
         VALUES (?, ?, ?, ?)
     ");
     $updateStock = $conn->prepare("
-        UPDATE products SET stock = stock - ? WHERE id = ?
+        UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?
     ");
 
     foreach ($cartItems as $item) {
@@ -72,8 +80,15 @@ try {
 
         $updateStock->execute([
             $item['quantity'],
-            $item['product_id']
+            $item['product_id'],
+            $item['quantity']
         ]);
+
+        // The guarded UPDATE affects 0 rows if another order took the stock first
+        if ($updateStock->rowCount() === 0) {
+            $conn->rollBack();
+            sendResponse(400, t('insufficient_stock'));
+        }
     }
 
     // 4. Clear Cart

@@ -3,6 +3,12 @@ include "../../../config/database.php";
 include "../../../helpers/functions.php";
 
 
+foreach (['name', 'email', 'password'] as $field) {
+    if (isset($_POST[$field]) && !is_string($_POST[$field])) {
+        sendResponse(400, t('all_fields_required'));
+    }
+}
+
 $name     = isset($_POST['name'])     ? trim($_POST['name'])     : null;
 $email    = isset($_POST['email'])    ? trim($_POST['email'])    : null;
 $password = isset($_POST['password']) ? $_POST['password']       : null;
@@ -49,7 +55,7 @@ $stmt->execute([$email]);
 $existingUser = $stmt->fetch(PDO::FETCH_ASSOC);
 if ($existingUser) {
     if ($existingUser['is_verified'] == 0) {
-        $verification_code = rand(100000, 999999);
+        $verification_code = random_int(100000, 999999);
         $update = $conn->prepare("UPDATE users SET name=?, password=?, profile_image=?, verification_code=?, code_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id=?");
         $update->execute([
             $name,
@@ -74,20 +80,28 @@ if ($existingUser) {
 }
 
 
-$verification_code = rand(100000, 999999);
+$verification_code = random_int(100000, 999999);
 
 $stmt = $conn->prepare(
     "INSERT INTO users
     (`name`,email,`password`,verification_code,is_verified,code_expires_at,token,profile_image)
     VALUES (?,?,?,?,0,DATE_ADD(NOW(),INTERVAL 5 MINUTE),NULL,?)"
 );
-$stmt->execute([
-    $name,
-    $email,
-    password_hash($password, PASSWORD_BCRYPT),
-    $verification_code,
-    $profile_image_path
-]);
+try {
+    $stmt->execute([
+        $name,
+        $email,
+        password_hash($password, PASSWORD_BCRYPT),
+        $verification_code,
+        $profile_image_path
+    ]);
+} catch (PDOException $e) {
+    // 23000 = integrity constraint violation (e.g. two concurrent sign-ups with the same email)
+    if ($e->getCode() === '23000') {
+        sendResponse(409, t('email_exists'));
+    }
+    sendResponse(500, t('database_error'));
+}
 
 $user_id = $conn->lastInsertId();
 

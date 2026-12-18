@@ -24,7 +24,7 @@ if ($user['is_verified'] == 0) {
     sendResponse(403, t('email_not_verified'));
 }
 
-$verification_code = rand(100000, 999999);
+$verification_code = random_int(100000, 999999);
 
 try {
     $stmt = $conn->prepare("UPDATE users SET verification_code = ?, code_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id = ?");

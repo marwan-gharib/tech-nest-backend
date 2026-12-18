@@ -15,6 +15,19 @@ if (
     sendResponse(400, t('all_fields_required'));
 }
 
+if (
+    !is_numeric($_POST['price']) || (float)$_POST['price'] < 0 ||
+    filter_var($_POST['stock'], FILTER_VALIDATE_INT) === false || (int)$_POST['stock'] < 0
+) {
+    sendResponse(400, t('invalid_input'));
+}
+
+$catCheck = $conn->prepare("SELECT id FROM categories WHERE id = ? LIMIT 1");
+$catCheck->execute([(int)$_POST['category_id']]);
+if (!$catCheck->fetch()) {
+    sendResponse(404, t('category_not_found'));
+}
+
 $image_path = null;
 
 if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {

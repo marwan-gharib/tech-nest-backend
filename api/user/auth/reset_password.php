@@ -29,7 +29,7 @@ if ($user['is_verified'] == 0) {
 $newHashedPassword = password_hash($data['new_password'], PASSWORD_BCRYPT);
 
 try {
-    $update = $conn->prepare("UPDATE users SET `password` = ?, verification_code = NULL, code_expires_at = NULL WHERE id = ?");
+    $update = $conn->prepare("UPDATE users SET `password` = ?, verification_code = NULL, code_expires_at = NULL, token = NULL, token_expiry = NULL WHERE id = ?");
     $update->execute([$newHashedPassword, $user['id']]);
 
     // --- FCM NOTIFICATION ---

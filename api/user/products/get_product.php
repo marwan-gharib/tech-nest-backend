@@ -62,5 +62,6 @@ try {
     sendResponse(200, t('product_retrieved'), ["product" => $product]);
 
 } catch (Exception $e) {
-    sendResponse(500, t('error_fetching_product'), ["error" => $e->getMessage()]);
+    error_log('[get_product] ' . $e->getMessage());
+    sendResponse(500, t('error_fetching_product'));
 }

@@ -12,6 +12,11 @@ $stmt = $conn->prepare("SELECT image_url FROM categories WHERE id=?");
 $stmt->execute([$_POST['id']]);
 $current_image_path = $stmt->fetchColumn();
 
+// fetchColumn() returns false when the row is missing (NULL when the image is just empty)
+if ($current_image_path === false) {
+    sendResponse(404, t('category_not_found'));
+}
+
 $image_path = null;
 
 if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
